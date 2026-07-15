@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuôi Chim Cánh Cụt 🐧</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #e0f2fe; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .game-card { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        h1 { color: #0369a1; margin-top: 0; font-size: 24px; }
+        
+        /* Khu vực hiển thị chim */
+        .penguin-display { font-size: 80px; height: 120px; display: flex; justify-content: center; align-items: center; margin: 20px 0; transition: all 0.3s; }
+        .status-text { font-weight: bold; color: #475569; min-height: 48px; font-size: 15px; padding: 0 10px; }
+        
+        /* Thanh chỉ số */
+        .stat-group { margin: 15px 0; text-align: left; }
+        .stat-label { font-size: 14px; font-weight: bold; color: #334155; margin-bottom: 5px; display: flex; justify-content: space-between; }
+        .progress-bar { background: #e2e8f0; border-radius: 10px; height: 16px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 50%; transition: width 0.4s ease, background-color 0.3s; }
+        #hunger-fill { background: #f97316; }
+        #happy-fill { background: #eab308; }
+
+        /* Các nút bấm hành động */
+        .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 25px; }
+        button { background: #38bdf8; border: none; padding: 12px; border-radius: 12px; color: white; font-size: 15px; font-weight: bold; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        button:hover { background: #0ea5e9; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        button:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; }
+        
+        /* Nút đặc biệt */
+        button.sleep-btn { background: #6366f1; grid-column: span 2; }
+        button.sleep-btn:hover { background: #4f46e5; }
+        button.reset-btn { background: #ef4444; grid-column: span 2; display: none; }
+        button.reset-btn:hover { background: #dc2626; }
+
+        /* Màn hình ban đêm khi ngủ */
+        .sleeping-mode { background: #1e1b4b !important; color: white !important; }
+        .sleeping-mode .game-card { background: #1e293b; color: white; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .sleeping-mode h1 { color: #818cf8; }
+        .sleeping-mode .status-text { color: #cbd5e1; }
+        .sleeping-mode .stat-label { color: #cbd5e1; }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <h1>Nuôi Chim Cánh Cụt 🐧</h1>
+    
+    <!-- Hiển thị hoạt họa và trạng thái văn bản -->
+    <div id="penguin" class="penguin-display">😄</div>
+    <div id="status" class="status-text">Chào bạn! Hãy chăm sóc mình thật tốt nhé!</div>
+
+    <!-- Chỉ số No nê -->
+    <div class="stat-group">
+        <div class="stat-label"><span>No nê 🐟</span><span id="hunger-val">50/100</span></div>
+        <div class="progress-bar"><div id="hunger-fill" class="progress-fill"></div></div>
+    </div>
+
+    <!-- Chỉ số Vui vẻ -->
+    <div class="stat-group">
+        <div class="stat-label"><span>Vui vẻ ⚽</span><span id="happy-val">50/100</span></div>
+        <div class="progress-bar"><div id="happy-fill" class="progress-fill"></div></div>
+    </div>
+
+    <!-- Các nút tương tác -->
+    <div class="actions-grid">
+        <button id="btn-feed" onclick="feed()">Cho ăn 🐟</button>
+        <button id="btn-bath" onclick="bath()">Tắm 🛁</button>
+        <button id="btn-play" onclick="playBall()">Chơi bóng ⚽</button>
+        <button id="btn-sleep" class="sleep-btn" onclick="toggleSleep()">Đi ngủ 😴</button>
+        <button id="btn-reset" class="reset-btn" onclick="resetGame()">Chơi lại 🔄</button>
+    </div>
+</div>
+
+<script>
+    // Khởi tạo các biến quản lý trạng thái trò chơi
+    let hunger = 50;
+    let happiness = 50;
+    let isSleeping = false;
+    let gameInterval;
+
+    // Hàm cập nhật toàn bộ giao diện dựa trên chỉ số thực tế
+    function updateUI() {
+        // Giới hạn giá trị trong khoảng 0-100
+        hunger = Math.max(0, Math.min(100, hunger));
+        happiness = Math.max(0, Math.min(100, happiness));
+
+        // Cập nhật độ dài thanh tiến trình và số hiển thị
+        document.getElementById('hunger-fill').style.width = hunger + '%';
+        document.getElementById('hunger-val').innerText = hunger + '/100';
+        document.getElementById('happy-fill').style.width = happiness + '%';
+        document.getElementById('happy-val').innerText = happiness + '/100';
+
+        const penguin = document.getElementById('penguin');
+        const status = document.getElementById('status');
+
+        // Xử lý logic hiển thị hình ảnh và văn bản dựa trên trạng thái
+        if (hunger <= 0) {
+            penguin.innerText = '💀';
+            status.innerText = 'Ôi không! Chim cánh cụt đã kiệt sức vì quá đói. Trò chơi kết thúc!';
+            endGame();
+            return;
+        }
+
+        if (isSleeping) {
+            penguin.innerText = '😴';
+            status.innerText = 'Zzz... Chim cánh cụt đang ngủ rất say, đừng làm phiền em ấy.';
+            return;
+        }
+
+        if (hunger < 20) {
+            penguin.innerText = '😭';
+            status.innerText = 'Hu hu... Mình đói rã rời rồi, cho mình ăn cá đi!';
+        } else if (happiness < 20) {
+            penguin.innerText = '🥺';
+            status.innerText = 'Mình đang rất buồn và tủi thân, không muốn làm gì cả...';
+        } else {
+            penguin.innerText = '😄';
+            status.innerText = 'Mình đang rất ổn! Cảm ơn bạn đã chăm sóc.';
+        }
+    }
+
+    // Hành động: Cho ăn
+    function feed() {
+        hunger += 30;
+        happiness += 5;
+        document.getElementById('status').innerText = '🐟 Tóp tép... Cá ngon quá! Cảm ơn bạn nhé! Quác!';
+        updateUI();
+    }
+
+    // Hành động: Tắm rửa
+    function bath() {
+        happiness += 15;
+        hunger -= 5;
+        document.getElementById('status').innerText = '🛁 Khuuu... Nước mát quá! Bong bóng bay khắp nơi!';
+        updateUI();
+    }
+
+    // Hành động: Chơi bóng
+    function playBall() {
+        if (happiness < 20) {
+            document.getElementById('status').innerText = '❌ Chim cánh cụt đang quá buồn, em ấy từ chối chơi bóng!';
+            return;
+        }
+        happiness += 40;
+        hunger -= 20;
+        document.getElementById('status').innerText = '⚽ Tuyệt đỉnh tâng bóng! Vui quá xá bạn ơi!';
+        updateUI();
+    }
+
+    // Hành động: Thay đổi trạng thái Ngủ / Thức dậy
+    function toggleSleep() {
+        const sleepBtn = document.getElementById('btn-sleep');
+        const actions = ['btn-feed', 'btn-bath', 'btn-play'];
+
+        isSleeping = !isSleeping;
+
+        if (isSleeping) {
+            document.body.classList.add('sleeping-mode');
+            sleepBtn.innerText = 'Đánh thức ⏰';
+            sleepBtn.style.background = '#eab308';
+            // Vô hiệu hóa các nút chức năng khác khi ngủ
+            actions.forEach(id => document.getElementById(id).disabled = true);
+        } else {
+            document.body.classList.remove('sleeping-mode');
+            sleepBtn.innerText = 'Đi ngủ 😴';
+            sleepBtn.style.background = '#6366f1';
+            // Mở khóa lại các nút chức năng khi thức dậy
+            actions.forEach(id => document.getElementById(id).disabled = false);
+        }
+        updateUI();
+    }
+
+    // Cơ chế giảm chỉ số tự động theo thời gian (mỗi 3 giây)
+    function startTime() {
+        gameInterval = setInterval(() => {
+            if (!isSleeping) {
+                hunger -= 4;
+                happiness -= 4;
+                updateUI();
+            }
+        }, 3000); // 3000ms = 3 giây
+    }
+
+    // Xử lý khi Game Over
+    function endGame() {
+        clearInterval(gameInterval);
+        const ids = ['btn-feed', 'btn-bath', 'btn-play', 'btn-sleep'];
+        ids.forEach(id => document.getElementById(id).style.display = 'none');
+        document.getElementById('btn-reset').style.display = 'block';
+    }
+
+    // Reset lại game mới
+    function resetGame() {
+        hunger = 50;
+        happiness = 50;
+        isSleeping = false;
+        
+        // Khôi phục lại trạng thái giao diện ban đầu
+        document.body.classList.remove('sleeping-mode');
+        const ids = ['btn-feed', 'btn-bath', 'btn-play', 'btn-sleep'];
+        ids.forEach(id => {
+            document.getElementById(id).style.display = 'flex';
+            document.getElementById(id).disabled = false;
+        });
+        
+        document.getElementById('btn-sleep').innerText = 'Đi ngủ 😴';
+        document.getElementById('btn-sleep').style.background = '#6366f1';
+        document.getElementById('btn-reset').style.display = 'none';
+        
+        updateUI();
+        startTime();
+    }
+
+    // Khởi chạy game khi vừa mở trang web lên
+    updateUI();
+    startTime();
+</script>
+
+</body>
+</html>
